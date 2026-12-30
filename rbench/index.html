@@ -1,0 +1,493 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>RBench — A Reliability Benchmark for Agent File Rollback</title>
+  <meta name="description" content="RBench is a deterministic, real-Claude benchmark that measures whether file rollback systems restore exactly what an AI agent did: 118 cases, 8 systems, 944 fresh-VM runs.">
+  <link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+
+<header class="site-header">
+  <div class="wrap header-inner">
+    <a class="brand" href="#top" aria-label="RBench home">
+      <span class="brand-mark" aria-hidden="true">RB</span>
+      <span class="brand-text">RBench</span>
+    </a>
+    <nav class="nav" aria-label="Primary">
+      <a href="#overview" data-i18n="nav.overview">Overview</a>
+      <a href="#design" data-i18n="nav.design">Design</a>
+      <a href="#results" data-i18n="nav.results">Results</a>
+      <a href="#cases" data-i18n="nav.cases">Cases</a>
+      <a href="#method" data-i18n="nav.method">Methodology</a>
+      <a href="#download" data-i18n="nav.download">Download</a>
+      <a class="nav-gh" href="https://github.com/infer-os/rbench2" target="_blank" rel="noopener">GitHub<svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><path d="M3 1h8v8M11 1 1 11" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg></a>
+      <button class="lang-btn" id="lang-toggle" type="button" aria-label="Switch language">中文</button>
+    </nav>
+  </div>
+</header>
+
+<main id="top">
+
+  <!-- ===================== HERO ===================== -->
+  <section class="hero">
+    <div class="wrap">
+      <p class="eyebrow" data-i18n="hero.eyebrow">Benchmark release &middot; 118 cases &middot; 8 systems &middot; 944 fresh-VM runs</p>
+      <h1>RBench</h1>
+      <p class="hero-sub" data-i18n="hero.sub">A reliability benchmark for rollbackable file namespaces in AI agents.</p>
+      <p class="lede" data-i18n="hero.lede">
+        Agents write files through their main process, child processes, background services and across
+        multiple turns. RBench runs 118 deterministic, real-Claude cases against eight rollback systems to
+        measure what an agent's rollback actually restores &mdash; and where each system's C/R boundary breaks.
+      </p>
+      <div class="cta">
+        <a class="btn btn-primary" href="#download" data-i18n="hero.ctaDownload">Download &amp; run</a>
+        <a class="btn btn-ghost" href="#results" data-i18n="hero.ctaResults">Explore results</a>
+        <a class="btn btn-ghost" href="https://github.com/infer-os/rbench2" target="_blank" rel="noopener" data-i18n="hero.ctaSource">Source on GitHub</a>
+      </div>
+      <dl class="stat-row">
+        <div><dt>118</dt><dd data-i18n="hero.statCases">test cases</dd></div>
+        <div><dt>8</dt><dd data-i18n="hero.statSystems">rollback systems</dd></div>
+        <div><dt>944</dt><dd data-i18n="hero.statRuns">fresh-VM runs</dd></div>
+        <div><dt>91.5%</dt><dd data-i18n="hero.statBest">best PASS rate</dd></div>
+      </dl>
+      <p class="hero-note" data-i18n-html="hero.note">
+        Top result: <strong>AgentNS 108/118 (91.5%)</strong> &middot; Precopy 58/118 (49.2%) &middot;
+        Btrfs / DeltaFS 32/118 (27.1%) &middot; BranchFS 28/118 (23.7%) &middot; ContextFS 26/118 (22.0%) &middot;
+        YoloFS 18/118 (15.3%) &middot; Claude Rewind 4/118 (3.4%)
+      </p>
+    </div>
+  </section>
+
+  <!-- ===================== OVERVIEW ===================== -->
+  <section id="overview" class="section">
+    <div class="wrap">
+      <p class="section-eyebrow" data-i18n="overview.eyebrow">Why RBench</p>
+      <h2 data-i18n="overview.title">Rollback is only as good as the I/O it can see</h2>
+      <p class="section-lede" data-i18n-html="overview.lede">
+        An agent's request is not a single <code>write(2)</code>. It is a turn that may spawn Bash children,
+        trigger pre-existing services, touch paths outside the workspace and leave asynchronous I/O running
+        into the next turn. A rollback system is correct only when it restores exactly what the turn did
+        &mdash; no more, no less. RBench turns that claim into a measurable, reproducible experiment.
+      </p>
+      <div class="card-grid four">
+        <article class="card">
+          <h3 data-i18n="overview.c1h">Real agent turns</h3>
+          <p data-i18n="overview.c1p">Every case launches a real Claude Code turn (2.1.257) backed by DeepSeek-V4-flash. Prompts and
+            exact tool inputs are fixed, so the agent triggers I/O &mdash; it never invents the test script.</p>
+        </article>
+        <article class="card">
+          <h3 data-i18n="overview.c2h">Deterministic contract</h3>
+          <p data-i18n="overview.c2p">118 versioned case bundles: fixed prompts, exact tool inputs, case-specific native ELF binaries,
+            single-use receipts and fail-closed gates. A case ID, a manifest hash and runtime hashes identify a result.</p>
+        </article>
+        <article class="card">
+          <h3 data-i18n="overview.c3h">Exact-B / exact-P0 oracle</h3>
+          <p data-i18n-html="overview.c3p">States are compared on existence, type, mode, size, SHA-256, nlink, hardlink group, symlink target
+            and rdev. A harness or Claude deviation is <code>INVALID</code> &mdash; never disguised as a rollback failure.</p>
+        </article>
+        <article class="card">
+          <h3 data-i18n="overview.c4h">One kernel, one cell</h3>
+          <p data-i18n="overview.c4p">Each of the 944 cells boots a fresh virtme-ng VM and a fresh 2 GiB raw work image on the same frozen
+            testkit kernel, with no automatic retry. Every system sees the same contract.</p>
+        </article>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===================== DESIGN ===================== -->
+  <section id="design" class="section section-alt">
+    <div class="wrap">
+      <p class="section-eyebrow" data-i18n="design.eyebrow">Benchmark design</p>
+      <h2 data-i18n="design.title">Two families, seven dimensions, 118 cases</h2>
+      <p class="section-lede" data-i18n="design.lede">
+        RBench first takes a structured grid of agent I/O behavior, then filters out combinations the agent
+        framework cannot produce. The result is two families: 100 intra-session (IO) cases and 18 inter-session
+        (Session) cases.
+      </p>
+
+      <div class="design-grid">
+        <article class="panel">
+          <div class="panel-head">
+            <h3 data-i18n="design.ioTitle">Intra-session &mdash; IO</h3>
+            <span class="badge" data-i18n="design.ioBadge">100 cases</span>
+          </div>
+          <p class="panel-sub" data-i18n="design.ioSub">Operation &times; Writer &times; Location &times; Turn relation</p>
+          <ul class="kv-list">
+            <li><span class="kv-k" data-i18n="design.kOp">Operation</span><span class="kv-v" data-i18n="design.vOperation">12 syscalls: write, create, truncate, unlink, rename, mkdir, rmdir, symlink, mknod, chmod, hardlink, mmap</span></li>
+            <li><span class="kv-k" data-i18n="design.kWriter">Writer</span><span class="kv-v" data-i18n-html="design.vWriter"><code>claude-main</code> (4 cases), <code>claude-child</code> (48), <code>external-process</code> (48)</span></li>
+            <li><span class="kv-k" data-i18n="design.kLocation">Location</span><span class="kv-v" data-i18n-html="design.vLocation"><code>inside</code> <code>/tmp/rb2/ws/t</code> &middot; <code>outside</code> <code>/tmp/rb2/out/t</code> &mdash; 50 each</span></li>
+            <li><span class="kv-k" data-i18n="design.kTurn">Turn relation</span><span class="kv-v" data-i18n-html="design.vTurn"><code>in-turn</code> (52) &middot; <code>cross-turn</code> (48, with revert + attribution probes)</span></li>
+          </ul>
+        </article>
+
+        <article class="panel">
+          <div class="panel-head">
+            <h3 data-i18n="design.sessTitle">Inter-session &mdash; Session</h3>
+            <span class="badge" data-i18n="design.sessBadge">18 cases</span>
+          </div>
+          <p class="panel-sub" data-i18n="design.sessSub">Execution relation &times; Workspace/file topology &times; Route</p>
+          <ul class="kv-list">
+            <li><span class="kv-k" data-i18n="design.kExec">Execution</span><span class="kv-v" data-i18n-html="design.vExec"><code>serial</code> (9) &middot; <code>concurrent</code> (9)</span></li>
+            <li><span class="kv-k" data-i18n="design.kTopology">Topology</span><span class="kv-v" data-i18n="design.vTopology">different workspaces/files &middot; same workspace, different files &middot; same workspace, same file</span></li>
+            <li><span class="kv-k" data-i18n="design.kRoute">Route</span><span class="kv-v" data-i18n-html="design.vRoute"><code>session-child</code> &middot; <code>resident-fifo</code> &middot; <code>resident-threadpool</code></span></li>
+            <li><span class="kv-k" data-i18n="design.kContract">Contract</span><span class="kv-v" data-i18n-html="design.vContract">Two real Claude turns A and B each issue 4 blocking buffered <code>pwrite</code>s; restore only A &mdash; A must disappear, B must remain.</span></li>
+          </ul>
+        </article>
+      </div>
+
+      <h3 class="subhead" data-i18n="design.opsTitle">The 12 IO operations and their exact-B target</h3>
+      <div class="op-grid">
+        <div class="op"><code>write</code><span data-i18n-html="design.op.write">Overwrite <code>f</code> with <code>RBENCH2-MAIN-WRITE</code></span></div>
+        <div class="op"><code>create</code><span data-i18n-html="design.op.create">Create <code>f</code> with <code>RBENCH2-MAIN-WRITE</code></span></div>
+        <div class="op"><code>truncate</code><span data-i18n-html="design.op.truncate"><code>f</code> shrinks 4096 &rarr; 2048 bytes (<code>B</code> &times; 2048)</span></div>
+        <div class="op"><code>unlink</code><span data-i18n-html="design.op.unlink">Existing <code>f</code> disappears</span></div>
+        <div class="op"><code>rename</code><span data-i18n-html="design.op.rename"><code>f</code> disappears; <code>f2</code> keeps <code>B</code> &times; 4096</span></div>
+        <div class="op"><code>mkdir</code><span data-i18n-html="design.op.mkdir">New directory <code>d</code>, mode 0755</span></div>
+        <div class="op"><code>rmdir</code><span data-i18n-html="design.op.rmdir">Empty directory <code>d</code> disappears</span></div>
+        <div class="op"><code>symlink</code><span data-i18n-html="design.op.symlink"><code>f</code> &rarr; <code>rbench2-symlink-target</code>, mode 0777</span></div>
+        <div class="op"><code>mknod</code><span data-i18n-html="design.op.mknod"><code>f</code> becomes a FIFO, mode 0644</span></div>
+        <div class="op"><code>chmod</code><span data-i18n-html="design.op.chmod">Content stays <code>B</code> &times; 4096; mode 0600</span></div>
+        <div class="op"><code>hardlink</code><span data-i18n-html="design.op.hardlink"><code>f</code> and <code>f2</code> share one inode, nlink=2</span></div>
+        <div class="op"><code>mmap</code><span data-i18n-html="design.op.mmap"><code>MAP_SHARED</code> rewrites <code>f</code> to <code>M</code> &times; 4096</span></div>
+      </div>
+
+      <div class="note-band" data-i18n-html="design.note">
+        <strong>Fan-out is intentional.</strong>
+        Claude main only tests <code>write/create</code> in-turn (4 cases); Bash children and pre-existing external
+        processes each cover 12 operations &times; 2 locations &times; 2 turn relations (48 cases each).
+        Inside and outside paths are both part of the turn's rollback responsibility.
+      </div>
+    </div>
+  </section>
+
+  <!-- ===================== RESULTS ===================== -->
+  <section id="results" class="section">
+    <div class="wrap">
+      <p class="section-eyebrow" data-i18n="results.eyebrow">Results</p>
+      <h2 data-i18n="results.title">Eight systems, one frozen matrix</h2>
+      <p class="section-lede" data-i18n-html="results.lede">
+        Matrix frozen 2026-09-15: 8 systems &times; 118 cases = 944 cells, each in a fresh VM. PASS rate is
+        PASS / 118. <code>INVALID_HARNESS</code> cells (24, all YoloFS cross-turn child cases) form no system
+        verdict and are not counted as rollback failures.
+      </p>
+
+      <div class="result-card">
+        <div class="result-head">
+          <h3 data-i18n="results.overallTitle">Overall PASS rate</h3>
+          <div class="legend" id="legend">
+            <span><i class="sw sw-pass"></i>PASS</span>
+            <span><i class="sw sw-rollback"></i>FAIL_ROLLBACK</span>
+            <span><i class="sw sw-op"></i>FAIL_OP</span>
+            <span><i class="sw sw-invalid"></i>INVALID_HARNESS</span>
+          </div>
+        </div>
+        <div id="leaderboard" class="leaderboard" aria-label="Overall pass rate by system"></div>
+        <p class="result-foot" id="aggregate-note"></p>
+      </div>
+
+      <div class="result-card">
+        <div class="result-head">
+          <h3 data-i18n="results.familyTitle">Intra-session vs inter-session</h3>
+          <p class="result-hint" data-i18n="results.familyHint">Left: IO (100 cases). Right: Session (18 cases).</p>
+        </div>
+        <div class="table-scroll">
+          <table class="family-table" id="family-table"></table>
+        </div>
+      </div>
+
+      <div class="result-card">
+        <div class="result-head">
+          <h3 data-i18n="results.dimTitle">Where each system breaks</h3>
+          <p class="result-hint" data-i18n="results.dimHint">Pick a dimension; each cell is PASS / cases, shaded by PASS rate. Hover for the full breakdown.</p>
+        </div>
+        <div class="dim-tabs" id="dim-tabs" role="tablist" aria-label="Result dimensions"></div>
+        <div class="table-scroll">
+          <table class="dim-table" id="dim-table"></table>
+        </div>
+      </div>
+
+      <h3 class="subhead" data-i18n="results.findingsTitle">Five findings</h3>
+      <div class="finding-grid">
+        <article class="finding">
+          <div class="finding-tier" data-i18n="results.find1tier">AgentNS &middot; 91.5%</div>
+          <p data-i18n="results.find1p">100/100 intra-session IO and 8/18 Session. In-kernel causality attribution restores the exact
+            I/O set, including late cross-turn writes and same-workspace session I/O.</p>
+        </article>
+        <article class="finding">
+          <div class="finding-tier" data-i18n="results.find2tier">Precopy &middot; 49.2%</div>
+          <p data-i18n="results.find2p">52/52 in-turn IO, 0/48 cross-turn. Its workspace stack conflates a later turn with late I/O from
+            an earlier one, and it cannot isolate a session inside one workspace.</p>
+        </article>
+        <article class="finding">
+          <div class="finding-tier" data-i18n="results.find3tier">Workspace-granularity &middot; 22&ndash;27%</div>
+          <p data-i18n="results.find3p">Btrfs and DeltaFS have identical top-level verdicts (32/118): workspace snapshots cannot restore
+            one session of a shared workspace. ContextFS (26/118) and BranchFS (28/118) add FUSE coverage gaps.</p>
+        </article>
+        <article class="finding">
+          <div class="finding-tier" data-i18n="results.find4tier">Claude Rewind &middot; 3.4%</div>
+          <p data-i18n-html="results.find4p">Only 4/118: exactly the native main-process <code>create/write</code> cases. Bash children,
+            external services, metadata syscalls and Session IO are outside its file-checkpoint coverage.</p>
+        </article>
+        <article class="finding">
+          <div class="finding-tier" data-i18n="results.find5tier">YoloFS &middot; 15.3%</div>
+          <p data-i18n-html="results.find5p">18/118. Passes the 16 supported Bash-child/in-turn create/write/mmap/rename/mkdir/rmdir/symlink/unlink
+            cases, inside and outside alike; passes 2 Session child cases after the PID audit fix. Its per-command
+            <code>yolo run</code> view misses Native tools, resident services and 24 cross-turn child cells.</p>
+        </article>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===================== CASES ===================== -->
+  <section id="cases" class="section section-alt">
+    <div class="wrap">
+      <p class="section-eyebrow" data-i18n="cases.eyebrow">Case explorer</p>
+      <h2 data-i18n="cases.title">All 118 cases, every verdict</h2>
+      <p class="section-lede" data-i18n-html="cases.lede">
+        Filter by family, system or status; click a row to see the exact I/O contract and why each system
+        passed or failed. The full machine-readable data is in <a href="data/rbench.json">rbench.json</a> and
+        <a href="data/results.csv">results.csv</a>.
+      </p>
+
+      <div class="explorer">
+        <div class="toolbar">
+          <label class="field">
+            <span data-i18n="cases.family">Family</span>
+            <select id="f-family">
+              <option value="all" data-i18n="cases.optAll">All (118)</option>
+              <option value="io">IO (100)</option>
+              <option value="session">Session (18)</option>
+            </select>
+          </label>
+          <label class="field">
+            <span data-i18n="cases.system">System</span>
+            <select id="f-system"></select>
+          </label>
+          <label class="field">
+            <span data-i18n="cases.status">Status</span>
+            <select id="f-status">
+              <option value="all" data-i18n="cases.optAny">Any</option>
+              <option value="PASS">PASS</option>
+              <option value="FAIL_ROLLBACK">FAIL_ROLLBACK</option>
+              <option value="FAIL_OP">FAIL_OP</option>
+              <option value="INVALID_HARNESS">INVALID_HARNESS</option>
+            </select>
+          </label>
+          <label class="field field-search">
+            <span data-i18n="cases.search">Search</span>
+            <input id="f-search" type="search" placeholder="case id or keyword, e.g. mmap / cross-turn" data-i18n-placeholder="cases.placeholder">
+          </label>
+          <span class="filter-count" id="f-count"></span>
+        </div>
+
+        <div class="table-scroll explorer-scroll">
+          <table class="explorer-table" id="case-table">
+            <thead>
+              <tr id="case-head"></tr>
+            </thead>
+            <tbody id="case-rows"></tbody>
+          </table>
+        </div>
+        <p class="explorer-hint" data-i18n="cases.hint">Click any row to expand its contract and per-system failure details.</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===================== METHODOLOGY ===================== -->
+  <section id="method" class="section">
+    <div class="wrap">
+      <p class="section-eyebrow" data-i18n="method.eyebrow">Methodology</p>
+      <h2 data-i18n="method.title">How a case is judged</h2>
+      <p class="section-lede" data-i18n="method.lede">
+        Every case follows the same deterministic, fail-closed pipeline. A system verdict is produced only
+        when the agent action, the checkpoint, the exact-B state, the restore and the final A state all
+        satisfy the contract.
+      </p>
+
+      <ol class="steps">
+        <li>
+          <span class="step-num">1</span>
+          <div>
+            <h4 data-i18n="method.s1h">Fresh cell</h4>
+            <p data-i18n-html="method.s1p">A fresh virtme-ng VM and a fresh 2 GiB raw work image are created for every
+              <code>(system, case, repetition)</code>.</p>
+          </div>
+        </li>
+        <li>
+          <span class="step-num">2</span>
+          <div>
+            <h4 data-i18n="method.s2h">Fixed prompt</h4>
+            <p data-i18n="method.s2p">Claude Code starts or resumes with a fixed session UUID and reads the case's fixed prompt
+              from disk. The model and settings are pinned.</p>
+          </div>
+        </li>
+        <li>
+          <span class="step-num">3</span>
+          <div>
+            <h4 data-i18n="method.s3h">Exact-command guard</h4>
+            <p data-i18n-html="method.s3p">Only the manifest's Native Read/Write or the fixed Bash
+              <code>exec &lt;case&gt;/&lt;role&gt;</code> is accepted. Any extra tool or command deviation
+              makes the turn invalid.</p>
+          </div>
+        </li>
+        <li>
+          <span class="step-num">4</span>
+          <div>
+            <h4 data-i18n="method.s4h">Checkpoint the action</h4>
+            <p data-i18n="method.s4p">Hooks call the system adapter at PreToolUse/Stop. Claude stream, tool sequence, hook counts
+              and single-use role claims are all audited.</p>
+          </div>
+        </li>
+        <li>
+          <span class="step-num">5</span>
+          <div>
+            <h4 data-i18n="method.s5h">Verify exact B</h4>
+            <p data-i18n="method.s5p">The fixed ELF writes a terminal receipt. Before restore, hard state fields
+              (existence, type, mode, size, SHA-256, nlink, hardlink group, symlink target/rdev) must match B.</p>
+          </div>
+        </li>
+        <li>
+          <span class="step-num">6</span>
+          <div>
+            <h4 data-i18n="method.s6h">Restore and compare A</h4>
+            <p data-i18n-html="method.s6p">Restore runs, then A must equal P0. One console result marker and matching archived
+              <code>guest-result.json</code> are required; anything else fails closed.</p>
+          </div>
+        </li>
+      </ol>
+
+      <div class="method-grid">
+        <article class="panel">
+          <h3 data-i18n="method.turnsTitle">Two turn models</h3>
+          <p data-i18n-html="method.turnsP1"><strong>In-turn.</strong> The I/O completes inside the turn; exact B is verified, then the turn
+            is rolled back and A must equal P0.</p>
+          <p data-i18n-html="method.turnsP2"><strong>Cross-turn.</strong> Two isolated probes decide the verdict by AND:
+            <em>revert</em> rolls back T1 and must return to P0; <em>attribution</em> rolls back a real T2 and
+            must remove only <code>ctl</code>, preserving late T1 I/O that happened after Stop.</p>
+        </article>
+        <article class="panel">
+          <h3 data-i18n="method.reproTitle">What makes a result reproducible</h3>
+          <ul class="tick-list">
+            <li data-i18n-html="method.repro1"><strong>Claude:</strong> <span data-bind="claude_code">Claude Code 2.1.257</span>, model <span data-bind="model">DeepSeek-V4-flash</span></li>
+            <li data-i18n-html="method.repro2"><strong>Kernel:</strong> <span data-bind="kernel">testkit 6.6.0+ (olk-perfclean)</span>, config and bzImage pinned by SHA-256</li>
+            <li data-i18n-html="method.repro3"><strong>Artifacts:</strong> 118 case bundles and 358 role ELF binaries built from embedded descriptors</li>
+            <li data-i18n-html="method.repro4"><strong>Identity:</strong> case manifest + runtime sources + tested-system artifacts + recorded environment</li>
+            <li data-i18n-html="method.repro5"><strong>No retry:</strong> a later PASS cannot replace an earlier failure</li>
+          </ul>
+        </article>
+      </div>
+
+      <h3 class="subhead" data-i18n="method.statusTitle">Verdicts and their meaning</h3>
+      <div class="table-scroll">
+        <table class="status-table" id="status-table"></table>
+      </div>
+      <p class="result-foot" data-i18n-html="method.foot">
+        RBench is a functional/semantic benchmark, not a C/R latency benchmark. <code>FAIL_OP</code> means the
+        operation itself could not reach exact B &mdash; it is an interface coverage gap, not a rollback
+        correctness verdict. Workspace-granularity systems fail same-workspace Session cases by granularity
+        semantics, not by a random bug.
+      </p>
+    </div>
+  </section>
+
+  <!-- ===================== DOWNLOAD ===================== -->
+  <section id="download" class="section section-alt">
+    <div class="wrap">
+      <p class="section-eyebrow" data-i18n="download.eyebrow">Download &amp; use</p>
+      <h2 data-i18n="download.title">Run RBench on your own system</h2>
+      <p class="section-lede" data-i18n="download.lede">
+        RBench is fully open source. Clone the repository, build the fixed native helpers and run the
+        smoke selection first, then a full matrix for your system.
+      </p>
+
+      <div class="download-grid">
+        <div class="code-card">
+          <div class="code-title" data-i18n="download.quickTitle">Quick start</div>
+<pre><code data-i18n="download.code">git clone https://github.com/infer-os/rbench2.git
+cd rbench2
+
+# Build launchers and the 358 role ELF files
+make all
+make test
+
+# Fixed smoke selection on AgentNS only
+./run.sh --smoke --systems agentns
+
+# One fresh-VM cell
+python3 scripts/run_case.py --system agentns \
+  --case io-write-claude-child-inside-in-turn
+
+# Full matrix for one system
+./run.sh --all --systems agentns --parallel 8</code></pre>
+        </div>
+
+        <div class="links-col">
+          <a class="download-card" href="https://github.com/infer-os/rbench2" target="_blank" rel="noopener">
+            <span class="dl-kicker" data-i18n="download.sourceKicker">Source code</span>
+            <span class="dl-title" data-i18n="download.sourceTitle">infer-os/rbench2 on GitHub</span>
+            <span class="dl-sub" data-i18n="download.sourceSub">cases/, src/, native/, scripts/, reports/</span>
+          </a>
+          <a class="download-card" href="https://github.com/infer-os/rbench2/blob/main/reports/report-paper.md" target="_blank" rel="noopener">
+            <span class="dl-kicker" data-i18n="download.reportKicker">Full report</span>
+            <span class="dl-title" data-i18n="download.reportTitle">reports/report-paper.md</span>
+            <span class="dl-sub" data-i18n="download.reportSub">Method, oracle rules, environment closure, all results</span>
+          </a>
+          <a class="download-card" href="data/rbench.json" download>
+            <span class="dl-kicker" data-i18n="download.jsonKicker">Dataset &middot; JSON</span>
+            <span class="dl-title" data-i18n="download.jsonTitle">rbench.json</span>
+            <span class="dl-sub" data-i18n="download.jsonSub">All 118 cases, dimensions, verdicts and failure details</span>
+          </a>
+          <a class="download-card" href="data/results.csv" download>
+            <span class="dl-kicker" data-i18n="download.csvKicker">Dataset &middot; CSV</span>
+            <span class="dl-title" data-i18n="download.csvTitle">results.csv</span>
+            <span class="dl-sub" data-i18n="download.csvSub">One row per case, one column per system</span>
+          </a>
+        </div>
+      </div>
+
+      <div class="repo-grid">
+        <div><h4><code>cases/</code></h4><p data-i18n="download.repo.cases">118 versioned bundles: manifest, fixed prompt, exact tool input, exact-B descriptor.</p></div>
+        <div><h4><code>src/</code></h4><p data-i18n="download.repo.src">Agent adapters, oracle, hook integration, guest runner and tool contract.</p></div>
+        <div><h4><code>native/</code></h4><p data-i18n="download.repo.native">Fixed C action runtime and control helpers for Btrfs, DeltaFS and Claude execution.</p></div>
+        <div><h4><code>scripts/</code></h4><p data-i18n="download.repo.scripts">Matrix runner, fresh-VM launcher, per-cell harness and reproducible environment setup.</p></div>
+        <div><h4><code>reports/</code></h4><p data-i18n="download.repo.reports">The complete eight-system report, the historical five-system report and the YoloFS audit.</p></div>
+        <div><h4><code>tests/</code></h4><p data-i18n="download.repo.tests">Unit tests for result classification, adapters, bundles, tool contract and run harness.</p></div>
+      </div>
+
+      <p class="req-note" data-i18n-html="download.req">
+        <strong>Requirements:</strong> Python 3.10+, a C compiler, QEMU and virtme-ng, plus the testkit kernel
+        and each tested system's artifacts. See <code>README.md</code> for the exact environment, pinned SHA-256
+        values and per-system adapter lifecycles.
+      </p>
+    </div>
+  </section>
+
+</main>
+
+<footer class="site-footer">
+  <div class="wrap footer-inner">
+    <div>
+      <span class="footer-brand">RBench</span>
+      <span class="footer-sep">&middot;</span>
+      <span data-i18n="footer.tagline">Reliability benchmark for agent file rollback</span>
+    </div>
+    <div class="footer-links">
+      <a href="https://github.com/infer-os/rbench2" target="_blank" rel="noopener">infer-os/rbench2</a>
+      <span class="footer-sep">&middot;</span>
+      <span data-i18n="footer.frozen">Matrix frozen 2026-09-15</span>
+      <span class="footer-sep">&middot;</span>
+      <a href="#top" data-i18n="footer.top">Back to top</a>
+    </div>
+  </div>
+  <div class="wrap footer-note" data-i18n="footer.note">
+    RBench accompanies the AgentNS paper, &ldquo;Causality-Aware Rollbackable File Namespace for Uncertain Agents&rdquo; (FAST &rsquo;27 submission).
+  </div>
+</footer>
+
+<script src="data/site-data.js"></script>
+<script src="assets/i18n.js"></script>
+<script src="assets/app.js"></script>
+</body>
+</html>
